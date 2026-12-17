@@ -25,6 +25,7 @@ from plugins_func.functions.pc_control import open_music_service, open_pc_app, p
 from plugins_func.functions.show_weather_card import fetch_weather, render_weather_card_png
 from plugins_func.functions.show_web_image import IMAGES_DIR, _get_local_ip, fast_fetch_image
 from plugins_func.functions.vision_screen import analyze_image_bytes
+from plugins_func.functions.watch_cards import push_watch_card_to_esp32
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CONFIG_PATH = os.path.join(BASE_DIR, "data", ".config.yaml")
@@ -1017,6 +1018,7 @@ function showWatchCard(wc, autoHideMs = 10000) {
   watchCard.classList.add('active');
   if (watchCardTimer) clearTimeout(watchCardTimer);
   if (autoHideMs > 0) watchCardTimer = setTimeout(hideWatchCard, autoHideMs);
+  fetch('/api/dashboard/watch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(wc) }).catch(() => {});
 }
 
 function showWatchClock() { showWatchCard({ kind: 'clock' }, 9000); }
@@ -1236,8 +1238,8 @@ async function refreshState() {
   badge.innerHTML = `<span class="dot"></span><span>${d.connected ? 'ESP32 en línea' : 'Modo Simulador'}</span>`;
   if (d.virtual_screen) {
     const vs = d.virtual_screen;
-    if (vs.brightness !== undefined) { brightRange.value = vs.brightness; brightVal.textContent = vs.brightness + '%'; }
-    if (vs.volume !== undefined) { volRange.value = vs.volume; volVal.textContent = vs.volume + '%'; simAudio.volume = vs.volume / 100; }
+    if (vs.brightness !== undefined && document.activeElement !== brightRange) { brightRange.value = vs.brightness; brightVal.textContent = vs.brightness + '%'; }
+    if (vs.volume !== undefined && document.activeElement !== volRange) { volRange.value = vs.volume; volVal.textContent = vs.volume + '%'; simAudio.volume = vs.volume / 100; }
     if (vs.ui_event && vs.ui_event_ts > lastUiEventTs) {
       lastUiEventTs = vs.ui_event_ts;
       if (vs.ui_event.kind === 'globe' && typeof vs.ui_event.value === 'object') focusGlobe(vs.ui_event.value);
@@ -1488,6 +1490,30 @@ class DashboardHandler:
             conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=sid, sentence_type=SentenceType.LAST, content_type=ContentType.TEXT, content_detail=""))
         return web.json_response({"ok": True})
 
+    async def _call_esp32_tool(self, conn, tool_name: str, args: dict):
+        if not conn or not getattr(conn, "mcp_client", None):
+            return False, "ESP32 sin cliente MCP"
+        try:
+            running_loop = asyncio.get_running_loop()
+            coro = call_mcp_tool(conn, conn.mcp_client, tool_name, json.dumps(args))
+            if getattr(conn, "loop", None) is None or conn.loop is running_loop:
+                await coro
+            else:
+                await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(coro, conn.loop))
+            _log_chat("ESP32_MCP", tool_name, "hardware", json.dumps(args))
+            return True, None
+        except Exception as exc:
+            _log_error(f"esp32_mcp {tool_name}", exc)
+            return False, str(exc)
+
+    async def handle_watch_card(self, request):
+        wc = await request.json()
+        conn = assistant_runtime.get_primary_connection()
+        port = int(self.config.get("server", {}).get("http_port", 8003))
+        if conn:
+            await push_watch_card_to_esp32(conn, port, wc)
+        return web.json_response({"ok": True, "esp32_connected": conn is not None})
+
     async def handle_control(self, request):
         data = await request.json()
         kind, val = data.get("kind"), data.get("value")
@@ -1500,6 +1526,7 @@ class DashboardHandler:
             label = "CLARO" if str(val) == "light" else "CYBERPUNK"
             assistant_runtime.set_virtual_setting(kind, str(val), label)
         conn = assistant_runtime.get_primary_connection()
+        esp32_sent, esp32_err = False, None
         if conn and getattr(conn, "mcp_client", None):
             tool_map = {
                 "volume": ("self.audio_speaker.set_volume", {"volume": int(val)}),
@@ -1509,11 +1536,8 @@ class DashboardHandler:
                 "led_color": ("self.screen.set_led_color", {"color": str(val)}),
             }
             tname, args = tool_map[kind]
-            try:
-                await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(call_mcp_tool(conn, conn.mcp_client, tname, json.dumps(args)), conn.loop))
-            except Exception:
-                pass
-        return web.json_response({"ok": True})
+            esp32_sent, esp32_err = await self._call_esp32_tool(conn, tname, args)
+        return web.json_response({"ok": True, "esp32_connected": conn is not None, "esp32_sent": esp32_sent, "esp32_error": esp32_err})
 
     async def handle_emotion(self, request):
         data = await request.json()
@@ -1521,7 +1545,12 @@ class DashboardHandler:
         assistant_runtime.set_virtual_emotion(emo)
         conn = assistant_runtime.get_primary_connection()
         if conn:
-            await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(assistant_runtime.send_emotion(conn, emo, data.get("emoji", "")), conn.loop))
+            running_loop = asyncio.get_running_loop()
+            coro = assistant_runtime.send_emotion(conn, emo, data.get("emoji", ""))
+            if getattr(conn, "loop", None) is None or conn.loop is running_loop:
+                await coro
+            else:
+                await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(coro, conn.loop))
         return web.json_response({"ok": True})
 
     async def handle_add_alarm(self, request):

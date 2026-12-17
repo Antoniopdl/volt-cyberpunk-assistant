@@ -261,15 +261,29 @@ async def web_search(conn: "ConnectionHandler", query: str = None):
     logger.bind(tag=TAG).info(f"web_search 配置 | provider={provider} | max_results={max_results} | config_keys={list(web_search_config.keys())}")
 
     api_key = web_search_config.get("api_key", "")
-    if not api_key:
+    if provider != "duckduckgo" and not api_key:
         return ActionResponse(
             Action.REQLLM,
-            "联网搜索功能未配置API Key，请在配置文件中填写。",
+            "La búsqueda web no tiene API Key configurada.",
             None,
         )
 
     try:
-        if provider == "metaso":
+        if provider == "duckduckgo":
+            from duckduckgo_search import DDGS
+            def _ddg():
+                with DDGS() as ddgs:
+                    return list(ddgs.text(query, region="es-mx", max_results=max_results))
+            import asyncio
+            items = await asyncio.to_thread(_ddg)
+            if not items:
+                result_text = "No se encontraron resultados en la búsqueda web."
+            else:
+                lines = []
+                for idx, it in enumerate(items, 1):
+                    lines.append(f"{idx}. {it.get('title', '')}: {it.get('body', '')}")
+                result_text = "\n".join(lines)
+        elif provider == "metaso":
             result_text = await _search_metaso(api_key, query, max_results)
         elif provider == "tavily":
             result_text = await _search_tavily(api_key, query, max_results)
@@ -288,10 +302,10 @@ async def web_search(conn: "ConnectionHandler", query: str = None):
         logger.bind(tag=TAG).info(f"搜索结果组装完成:\n{result_text}")
     except httpx.TimeoutException:
         logger.bind(tag=TAG).error("联网搜索请求超时")
-        result_text = "联网搜索请求超时，请稍后重试。"
+        result_text = "La búsqueda web tardó demasiado, intenta de nuevo."
     except httpx.HTTPStatusError as e:
         logger.bind(tag=TAG).error(f"联网搜索请求失败: {e}")
-        result_text = "联网搜索请求失败，请稍后重试。"
+        result_text = "Falló la búsqueda web, intenta de nuevo."
     except Exception as e:
         logger.bind(tag=TAG).error(f"联网搜索异常: {e}")
         result_text = "联网搜索出现异常，请稍后重试。"

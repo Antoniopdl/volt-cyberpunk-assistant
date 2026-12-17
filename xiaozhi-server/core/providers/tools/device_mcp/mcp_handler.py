@@ -186,6 +186,7 @@ async def send_mcp_tools_list_request(conn: "ConnectionHandler"):
         "jsonrpc": "2.0",
         "id": 2,  # mcpToolsListID
         "method": "tools/list",
+        "params": {"withUserTools": True},
     }
     logger.bind(tag=TAG).debug("发送MCP工具列表请求")
     await send_mcp_message(conn, payload)
@@ -197,7 +198,7 @@ async def send_mcp_tools_list_continue_request(conn: "ConnectionHandler", cursor
         "jsonrpc": "2.0",
         "id": 2,  # mcpToolsListID (same ID for continuation)
         "method": "tools/list",
-        "params": {"cursor": cursor},
+        "params": {"cursor": cursor, "withUserTools": True},
     }
     logger.bind(tag=TAG).info(f"发送带cursor的MCP工具列表请求: {cursor}")
     await send_mcp_message(conn, payload)

@@ -71,6 +71,8 @@ Intent:
       - list_tasks
       - show_web_image
       - show_weather_card
+      - show_clock_card
+      - show_pc_stats_card
       - get_daily_briefing
 
 VAD:

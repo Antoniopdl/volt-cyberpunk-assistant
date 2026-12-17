@@ -139,6 +139,7 @@ class SimpleHttpServer:
                         web.get("/api/dashboard/simulate/tts", self.dashboard_handler.handle_simulate_tts),
                         web.post("/api/dashboard/stt", self.dashboard_handler.handle_stt),
                         web.get("/api/dashboard/logs", self.dashboard_handler.handle_logs),
+                        web.post("/api/dashboard/watch", self.dashboard_handler.handle_watch_card),
                         web.get("/xiaozhi/faces/{filename}", handle_face),
                         web.get("/xiaozhi/weather_icons/{filename}", handle_weather_icon),
                         web.get("/xiaozhi/images/{filename}", handle_image),
