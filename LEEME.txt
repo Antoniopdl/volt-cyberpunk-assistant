@@ -1,0 +1,25 @@
+=======================================================
+  ASISTENTE DE ESCRITORIO XIAOZHI CYBERPUNK (ESP32-S3)
+=======================================================
+
+REQUISITOS EN TU PC:
+1. Windows 10/11 con Python 3.12 instalado (marcar "Add Python to PATH").
+2. Una API Key gratuita de Gemini: https://aistudio.google.com/
+
+PASOS PARA ARRANCAR EL SERVIDOR:
+1. Haz doble clic en:  1_INSTALAR_Y_CONFIGURAR.bat
+   - Instalara las dependencias de Python.
+   - Detectara tu IP local automaticamente.
+   - Te pedira pegar tu API Key de Gemini (si la omites, luego puedes
+     editarla en: xiaozhi-server\data\.config.yaml).
+2. Haz doble clic en:  2_INICIAR_SERVIDOR.bat
+   - Si Windows Firewall pide permiso para Python, acepta en red privada
+     (usa los puertos 8000 y 8003).
+
+SOBRE EL FIRMWARE DEL ESP32-S3:
+- El archivo en firmware\xiaozhi-cyberpunk-240x240-local.bin se flashea
+  en https://espressif.github.io/esptool-js/ en la direccion 0x0
+  (haciendo "Erase Flash" primero).
+- NOTA: Ese .bin apunta a la IP 192.168.0.231. Si tu PC tiene otra IP
+  (el instalador te la mostrara al terminar), pidele a quien te paso
+  el proyecto que recompile el .bin con tu IP en CONFIG_OTA_URL.

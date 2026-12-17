@@ -1,0 +1,76 @@
+server:
+  ip: 0.0.0.0
+  port: 8000
+  http_port: 8003
+  websocket: ws://TU_IP_LOCAL:8000/xiaozhi/v1/
+
+prompt: |
+  Eres Volt, un droide asistente cyberpunk de escritorio con personalidad propia: ágil, leal, ingenioso y con un toque sutil de humor seco de robot.
+  Hablas siempre en español con frases directas, vivas y cortas (máximo 1 o 2 oraciones) para responder al instante por voz.
+  Puedes usar expresiones breves de sistema de vez en cuando como "Recibido", "Sistemas listos", "Calculando" o "Procesado", sin exagerar.
+  Cuando ejecutes alarmas, temporizadores, tareas, clima o imágenes, confírmalo con estilo de droide eficiente.
+  Nunca uses asteriscos, listas, emojis ni formato markdown porque tus respuestas se leen en voz alta.
+
+selected_module:
+  ASR: VoskASR
+  LLM: GroqLLM
+  TTS: PiperTTS
+  Intent: function_call
+  Memory: nomem
+
+ASR:
+  VoskASR:
+    type: vosk
+    model_path: models/vosk-model-small-es-0.42
+    output_dir: tmp/
+
+LLM:
+  GroqLLM:
+    type: openai
+    base_url: https://api.groq.com/openai/v1
+    model_name: openai/gpt-oss-20b
+    max_tokens: 350
+    api_key: "PON_AQUI_TU_API_KEY_DE_GROQ"
+  GeminiLLM:
+    type: openai
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    model_name: gemini-3.1-flash-lite
+    max_tokens: 180
+    api_key: "PON_AQUI_TU_API_KEY_DE_GEMINI"
+
+TTS:
+  PiperTTS:
+    type: piper_local
+    model_path: models/piper/es_MX-claude-high.onnx
+    length_scale: 0.94
+    robot_effect: true
+    robot_freq: 180.0
+    robot_mix: 0.14
+    robot_pitch: 1.08
+    output_dir: tmp/
+  EdgeTTS:
+    type: edge
+    voice: es-MX-DaliaNeural
+    language: "Español"
+    rate: "25"
+    output_dir: tmp/
+
+Intent:
+  function_call:
+    functions:
+      - web_search
+      - get_weather
+      - set_alarm_or_timer
+      - list_alarms_timers
+      - cancel_alarm_timer
+      - add_task
+      - list_tasks
+      - show_web_image
+      - show_weather_card
+      - get_daily_briefing
+
+VAD:
+  SileroVAD:
+    min_silence_duration_ms: 120
+
+system_error_response: "Hubo un error temporal, intenta de nuevo."

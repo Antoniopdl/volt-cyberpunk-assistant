@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+xiaozhi-server/data/assistant.db
+xiaozhi-server/data/images/
+xiaozhi-server/tmp/
+xiaozhi-server/logs/
+xiaozhi-server/models/SenseVoiceSmall/
+xiaozhi-server/models/piper/es_MX-ald-medium*
+Xiaozhi-Cyberpunk-Portable/
+desktop.ini
