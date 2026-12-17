@@ -33,12 +33,29 @@ class MCPClient:
         if self._cached_available_tools is not None:
             return self._cached_available_tools
 
-        # If cache is not valid, regenerate the list
+        # Excluir herramientas solo-usuario o internas del JSON enviado al LLM para ahorrar ~1,200 tokens/turno
+        _HIDDEN_FROM_LLM = {
+            "self.get_system_info",
+            "self.reboot",
+            "self.upgrade_firmware",
+            "self.screen.get_info",
+            "self.screen.snapshot",
+            "self.screen.preview_image",
+            "self.assets.set_download_url",
+            "self.lamp.get_state",
+            "self.lamp.turn_on",
+            "self.lamp.turn_off",
+        }
         result = []
         for tool_name, tool_data in self.tools.items():
+            orig_name = self.name_mapping.get(tool_name, tool_name)
+            audience = (tool_data.get("annotations") or {}).get("audience") or []
+            if "user" in audience or orig_name in _HIDDEN_FROM_LLM:
+                continue
+            desc = (tool_data.get("description") or "")[:140]
             function_def = {
                 "name": tool_name,
-                "description": tool_data["description"],
+                "description": desc,
                 "parameters": {
                     "type": tool_data["inputSchema"].get("type", "object"),
                     "properties": tool_data["inputSchema"].get("properties", {}),

@@ -158,7 +158,27 @@ class LLMProvider(LLMProviderBase):
         if "gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower():
             request_params.setdefault("extra_body", {}).setdefault("reasoning_effort", "low")
 
-        responses = self.client.chat.completions.create(**request_params)
+        fallback_models = [self.model_name]
+        if "groq.com" in (self.base_url or ""):
+            for m in ("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "allam-2-7b"):
+                if m not in fallback_models:
+                    fallback_models.append(m)
+
+        responses = None
+        last_err = None
+        for m in fallback_models:
+            try:
+                request_params["model"] = m
+                responses = self.client.chat.completions.create(**request_params)
+                break
+            except Exception as exc:
+                last_err = exc
+                if "429" in str(exc) or "rate_limit" in str(exc).lower():
+                    logger.bind(tag=TAG).warning(f"Límite 429 en {m}, probando modelo alterno...")
+                    continue
+                raise
+        if responses is None and last_err:
+            raise last_err
 
         is_active = True
         try:            
@@ -209,7 +229,27 @@ class LLMProvider(LLMProviderBase):
         if "gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower():
             request_params.setdefault("extra_body", {}).setdefault("reasoning_effort", "low")
 
-        stream = self.client.chat.completions.create(**request_params)
+        fallback_models2 = [self.model_name]
+        if "groq.com" in (self.base_url or ""):
+            for m in ("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "allam-2-7b"):
+                if m not in fallback_models2:
+                    fallback_models2.append(m)
+
+        stream = None
+        last_err2 = None
+        for m in fallback_models2:
+            try:
+                request_params["model"] = m
+                stream = self.client.chat.completions.create(**request_params)
+                break
+            except Exception as exc:
+                last_err2 = exc
+                if "429" in str(exc) or "rate_limit" in str(exc).lower():
+                    logger.bind(tag=TAG).warning(f"Límite 429 en {m}, probando modelo alterno...")
+                    continue
+                raise
+        if stream is None and last_err2:
+            raise last_err2
 
         try:
             for chunk in stream:

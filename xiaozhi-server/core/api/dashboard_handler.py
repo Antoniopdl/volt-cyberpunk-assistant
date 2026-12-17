@@ -1885,12 +1885,28 @@ class DashboardHandler:
             messages = [{"role": "system", "content": sys_prompt}]
             messages.extend(self.chat_history[-10:])
             messages.append({"role": "user", "content": text})
-            extra_kwargs = {}
-            if "gpt-oss" in (model_name or "").lower() or "qwen" in (model_name or "").lower():
-                extra_kwargs["extra_body"] = {"reasoning_effort": "low"}
-            resp = await asyncio.to_thread(
-                lambda: client.chat.completions.create(model=model_name, messages=messages, tools=tools, max_tokens=240, **extra_kwargs)
-            )
+            fallback_models = [model_name]
+            if "groq.com" in (base_url or ""):
+                for fm in ("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "allam-2-7b"):
+                    if fm not in fallback_models:
+                        fallback_models.append(fm)
+            resp = None
+            last_exc = None
+            for fm in fallback_models:
+                try:
+                    ek = {"extra_body": {"reasoning_effort": "low"}} if ("gpt-oss" in fm.lower() or "qwen" in fm.lower()) else {}
+                    resp = await asyncio.to_thread(
+                        lambda m=fm, ex=ek: client.chat.completions.create(model=m, messages=messages, tools=tools, max_tokens=200, **ex)
+                    )
+                    model_name = fm
+                    break
+                except Exception as e429:
+                    last_exc = e429
+                    if "429" in str(e429) or "rate_limit" in str(e429).lower():
+                        continue
+                    raise
+            if resp is None and last_exc:
+                raise last_exc
             msg = resp.choices[0].message
             if msg.tool_calls:
                 tc = msg.tool_calls[0]
