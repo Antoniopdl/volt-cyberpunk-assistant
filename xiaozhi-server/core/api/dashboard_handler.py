@@ -1533,19 +1533,20 @@ class DashboardHandler:
         elif kind == "theme":
             label = "CLARO" if str(val) == "light" else "CYBERPUNK"
             assistant_runtime.set_virtual_setting(kind, str(val), label)
+        tool_map = {
+            "volume": ("self.audio_speaker.set_volume", {"volume": int(val) if kind == "volume" else 0}),
+            "brightness": ("self.screen.set_brightness", {"brightness": int(val) if kind == "brightness" else 0}),
+            "theme": ("self.screen.set_theme", {"theme": str(val)}),
+            "eye_style": ("self.screen.set_eye_style", {"style": str(val)}),
+            "led_color": ("self.screen.set_led_color", {"color": str(val)}),
+        }
+        tname, args = tool_map[kind]
+        assistant_runtime.set_pending_control(kind, tname, args)
         conn = assistant_runtime.get_primary_connection()
         esp32_sent, esp32_err = False, None
         if conn and getattr(conn, "mcp_client", None):
-            tool_map = {
-                "volume": ("self.audio_speaker.set_volume", {"volume": int(val)}),
-                "brightness": ("self.screen.set_brightness", {"brightness": int(val)}),
-                "theme": ("self.screen.set_theme", {"theme": str(val)}),
-                "eye_style": ("self.screen.set_eye_style", {"style": str(val)}),
-                "led_color": ("self.screen.set_led_color", {"color": str(val)}),
-            }
-            tname, args = tool_map[kind]
             esp32_sent, esp32_err = await self._call_esp32_tool(conn, tname, args)
-        return web.json_response({"ok": True, "esp32_connected": conn is not None, "esp32_sent": esp32_sent, "esp32_error": esp32_err})
+        return web.json_response({"ok": True, "esp32_connected": conn is not None, "esp32_sent": esp32_sent, "esp32_error": esp32_err, "queued": not esp32_sent})
 
     async def handle_emotion(self, request):
         data = await request.json()

@@ -126,6 +126,8 @@ async def handle_mcp_message(
                     if hasattr(conn, "func_handler") and conn.func_handler:
                         conn.func_handler.tool_manager.refresh_tools()
                         conn.func_handler.current_support_functions()
+
+                    asyncio.create_task(_sync_pending_controls(conn))
             return
 
     # Handle method calls (requests from the client)
@@ -143,6 +145,22 @@ async def handle_mcp_message(
             await mcp_client.reject_call_result(
                 msg_id, Exception(f"MCP错误: {error_msg}")
             )
+
+
+async def _sync_pending_controls(conn: "ConnectionHandler"):
+    """Apply latest dashboard hardware settings as soon as the ESP32 MCP session is ready."""
+    try:
+        from core import assistant_runtime
+        pending = assistant_runtime.get_pending_controls()
+        if not pending:
+            return
+        for key, (tname, args) in pending.items():
+            try:
+                await call_mcp_tool(conn, tname, json.dumps(args))
+            except Exception as exc:
+                logger.bind(tag=TAG).debug(f"Error aplicando control pendiente {key}: {exc}")
+    except Exception as exc:
+        logger.bind(tag=TAG).debug(f"Error en _sync_pending_controls: {exc}")
 
 
 async def send_mcp_initialize_message(conn: "ConnectionHandler"):

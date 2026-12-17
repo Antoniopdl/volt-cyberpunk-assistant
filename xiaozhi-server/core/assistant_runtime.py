@@ -8,6 +8,7 @@ from typing import Dict, Optional, Any
 _LOCK = threading.Lock()
 _CONNS: Dict[str, Any] = {}
 _LAST_ACTIVITY: Dict[str, float] = {}
+_PENDING_CONTROLS: Dict[str, Any] = {}
 _IDLE_THREAD_STARTED = False
 
 VIRTUAL_SCREEN: Dict[str, Any] = {
@@ -69,6 +70,16 @@ def trigger_virtual_event(kind: str, value: Any, label: str) -> None:
 def get_virtual_screen() -> Dict[str, Any]:
     with _LOCK:
         return dict(VIRTUAL_SCREEN)
+
+
+def set_pending_control(key: str, tool_name: str, args: Dict[str, Any]) -> None:
+    with _LOCK:
+        _PENDING_CONTROLS[key] = (tool_name, dict(args))
+
+
+def get_pending_controls() -> Dict[str, Any]:
+    with _LOCK:
+        return dict(_PENDING_CONTROLS)
 
 
 def register_connection(conn: Any) -> None:

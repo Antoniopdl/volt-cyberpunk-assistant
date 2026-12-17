@@ -155,7 +155,8 @@ class LLMProvider(LLMProviderBase):
         # 禁用思考模式
         self._apply_thinking_disabled(request_params)
         self._apply_chat_template_kwargs(request_params)
-        if "gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower():
+        is_ollama = ("11434" in (self.base_url or "")) or ((self.api_key or "").strip().lower() == "ollama")
+        if not is_ollama and ("gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower()):
             request_params.setdefault("extra_body", {}).setdefault("reasoning_effort", "low")
 
         fallback_models = [self.model_name]
@@ -226,7 +227,8 @@ class LLMProvider(LLMProviderBase):
         # 禁用思考模式
         self._apply_thinking_disabled(request_params)
         self._apply_chat_template_kwargs(request_params)
-        if "gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower():
+        is_ollama = ("11434" in (self.base_url or "")) or ((self.api_key or "").strip().lower() == "ollama")
+        if not is_ollama and ("gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower()):
             request_params.setdefault("extra_body", {}).setdefault("reasoning_effort", "low")
 
         fallback_models2 = [self.model_name]
