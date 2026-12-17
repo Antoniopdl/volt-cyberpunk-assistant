@@ -52,7 +52,8 @@ PERSONALITIES = {
 def _clean_speech_text(text: str) -> str:
     if not text:
         return ""
-    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", str(text))
+    s = re.sub(r"<think>[\s\S]*?</think>", " ", str(text))
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
     s = s.replace("°C", " grados").replace("°", " grados ")
     s = re.sub(r"[*_`#~>|\\/<>@^=+]+", " ", s)
     s = re.sub(r"[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ.,;:!?¿¡()%\-\s]", " ", s)
@@ -1734,9 +1735,11 @@ class DashboardHandler:
 
             client = _get_llm_client(api_key, base_url)
             if self.active_personality == "custom" and self.config.get("prompt"):
-                sys_prompt = str(self.config.get("prompt")) + " Nunca uses markdown, asteriscos ni emojis."
+                sys_prompt = str(self.config.get("prompt")) + " RESPONDE SIEMPRE EN ESPAÑOL. Nunca uses markdown, asteriscos ni emojis."
             else:
                 sys_prompt = PERSONALITIES.get(self.active_personality, PERSONALITIES["droide"])
+                if self.active_personality != "english_tutor":
+                    sys_prompt += " RESPONDE SIEMPRE EN ESPAÑOL. PROHIBIDO usar chino u otros idiomas."
 
             mems = assistant_db.list_memories()
             if mems:
@@ -1746,8 +1749,11 @@ class DashboardHandler:
             messages = [{"role": "system", "content": sys_prompt}]
             messages.extend(self.chat_history[-10:])
             messages.append({"role": "user", "content": text})
+            extra_kwargs = {}
+            if "gpt-oss" in (model_name or "").lower() or "qwen" in (model_name or "").lower():
+                extra_kwargs["extra_body"] = {"reasoning_effort": "low"}
             resp = await asyncio.to_thread(
-                lambda: client.chat.completions.create(model=model_name, messages=messages, tools=tools, max_tokens=350)
+                lambda: client.chat.completions.create(model=model_name, messages=messages, tools=tools, max_tokens=240, **extra_kwargs)
             )
             msg = resp.choices[0].message
             if msg.tool_calls:

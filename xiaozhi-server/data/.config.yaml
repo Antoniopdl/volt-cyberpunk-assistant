@@ -18,6 +18,9 @@ selected_module:
   Intent: function_call
   Memory: nomem
 
+end_prompt:
+  enable: false
+
 ASR:
   VoskASR:
     type: vosk
