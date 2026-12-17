@@ -130,11 +130,27 @@ def _run_edge_app_mode(server_proc):
     _stop_proc(server_proc)
 
 
+def _kill_port_8003():
+    if not _port_open(8003):
+        return
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-NetTCPConnection -LocalPort 8003 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        time.sleep(0.5)
+    except Exception:
+        pass
+
+
 def main():
     server_proc = None
     out_f = None
     err_f = None
 
+    _kill_port_8003()
     if not _port_open(8003):
         env = os.environ.copy()
         env["PATH"] = SERVER_DIR + os.pathsep + env.get("PATH", "")

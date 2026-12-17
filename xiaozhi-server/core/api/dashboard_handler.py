@@ -30,6 +30,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 CONFIG_PATH = os.path.join(BASE_DIR, "data", ".config.yaml")
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
 ERROR_LOG_PATH = os.path.join(LOGS_DIR, "volt_errors.log")
+CHAT_LOG_PATH = os.path.join(LOGS_DIR, "volt_chat.log")
 
 _LLM_CLIENTS = {}
 
@@ -39,6 +40,15 @@ def _log_error(context: str, exc: Exception):
         ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with open(ERROR_LOG_PATH, "a", encoding="utf-8") as f:
             f.write(f"[{ts}] [{context}] {exc}\n{traceback.format_exc()}\n")
+    except Exception:
+        pass
+
+def _log_chat(source: str, user_text: str, model_name: str, reply_text: str):
+    try:
+        os.makedirs(LOGS_DIR, exist_ok=True)
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with open(CHAT_LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(f"[{ts}] [{source} | {model_name}] USER: {user_text}\n[{ts}] [{source} | {model_name}] VOLT: {reply_text}\n")
     except Exception:
         pass
 
@@ -318,6 +328,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <button class="tab-btn" onclick="switchTab('tab-prod', this)">⚡ Productividad</button>
       <button class="tab-btn" onclick="switchTab('tab-world', this)">🌍 Mundo &amp; Medios</button>
       <button class="tab-btn" onclick="switchTab('tab-cfg', this)">⚙️ Ajustes &amp; Voz</button>
+      <button class="tab-btn" onclick="switchTab('tab-logs', this)">📜 Logs</button>
     </div>
 
     <!-- TAB 1: WATCH & ROBOT -->
@@ -564,6 +575,26 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           <button onclick="saveConfig()">Guardar Configuración</button>
           <span id="cfgMsg" class="note" style="margin:0;"></span>
         </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: LOGS Y DIAGNÓSTICO EN VIVO -->
+    <div id="tab-logs" class="tab-panel">
+      <div class="card" style="grid-column: 1 / -1;">
+        <h2>Logs &amp; Diagnóstico en Vivo</h2>
+        <div id="diagSummary" class="note" style="margin-top:0;color:var(--cyan);font-family:'JetBrains Mono',monospace;">Cargando estado...</div>
+        <div class="row">
+          <select id="logFilter" onchange="loadLogs()" style="max-width:190px;">
+            <option value="all">Todos los logs</option>
+            <option value="chat">Chat / Respuestas IA</option>
+            <option value="errors">Solo Errores</option>
+            <option value="server">Servidor (ASR / ESP32 / TTS)</option>
+          </select>
+          <button onclick="loadLogs()">🔄 Actualizar</button>
+          <button onclick="copyLogs()">📋 Copiar Logs</button>
+          <span id="copyLogsMsg" class="note" style="margin:0;"></span>
+        </div>
+        <pre id="logsOutput" style="margin-top:10px;background:#02060c;border:1px solid var(--border);border-radius:10px;padding:12px;height:380px;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:0.76rem;line-height:1.45;color:#bce8ff;white-space:pre-wrap;word-break:break-word;"></pre>
       </div>
     </div>
   </div>
@@ -867,7 +898,37 @@ function switchTab(tabId, btn) {
   if (tabId === 'tab-world' && world) {
     setTimeout(() => { try { world.width(document.getElementById('globeContainer').clientWidth || 320); } catch (e) {} }, 60);
   }
+  if (tabId === 'tab-logs') {
+    loadLogs();
+  }
 }
+
+async function loadLogs() {
+  try {
+    const f = (document.getElementById('logFilter') || {}).value || 'all';
+    const d = await (await fetch('/api/dashboard/logs?filter=' + encodeURIComponent(f) + '&t=' + Date.now())).json();
+    diagSummary.textContent = `PID ${d.pid} | LLM: ${d.llm} (${d.model}) | TTS: ${d.tts} (${d.language}) | ASR: ${d.asr}`;
+    logsOutput.textContent = d.logs || 'Sin logs todavía.';
+    logsOutput.scrollTop = logsOutput.scrollHeight;
+  } catch (e) {
+    logsOutput.textContent = 'Error cargando logs: ' + e.message;
+  }
+}
+
+async function copyLogs() {
+  try {
+    await navigator.clipboard.writeText(logsOutput.textContent || '');
+    copyLogsMsg.textContent = '¡Copiado!';
+    setTimeout(() => { copyLogsMsg.textContent = ''; }, 2000);
+  } catch (e) {
+    copyLogsMsg.textContent = 'Selecciona el texto y Ctrl+C';
+  }
+}
+
+setInterval(() => {
+  const p = document.getElementById('tab-logs');
+  if (p && p.classList.contains('active')) loadLogs();
+}, 2500);
 
 let isWidgetMode = false;
 function toggleWidgetMode() {
@@ -1661,6 +1722,52 @@ class DashboardHandler:
             _log_error("simulate_tts", exc)
             return web.Response(status=500, text=str(exc))
 
+    async def handle_logs(self, request):
+        flt = request.query.get("filter", "all")
+        sel = self.config.get("selected_module", {})
+        llm_name = sel.get("LLM", "GroqLLM")
+        tts_name = sel.get("TTS", "PiperTTS")
+        asr_name = sel.get("ASR", "VoskASR")
+        llm_cfg = self.config.get("LLM", {}).get(llm_name, {})
+        tts_cfg = self.config.get("TTS", {}).get(tts_name, {})
+
+        def _tail(path, n=80):
+            if not os.path.exists(path):
+                return ""
+            try:
+                with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                    lines = f.read().splitlines()
+                return "\n".join(lines[-n:])
+            except Exception as e:
+                return f"Error leyendo {path}: {e}"
+
+        parts = []
+        if flt in ("all", "chat"):
+            c = _tail(CHAT_LOG_PATH, 60)
+            parts.append("=== CHAT / IA ===\n" + (c or "(sin registros aún)"))
+        if flt in ("all", "errors"):
+            e = _tail(ERROR_LOG_PATH, 60)
+            se = _tail(os.path.join(LOGS_DIR, "server_err.log"), 40)
+            parts.append("=== ERRORES VOLT ===\n" + (e or "(sin errores)"))
+            if se:
+                parts.append("=== STDERR SERVIDOR ===\n" + se)
+        if flt in ("all", "server"):
+            sl = _tail(os.path.join(BASE_DIR, "tmp", "server.log"), 70)
+            so = _tail(os.path.join(LOGS_DIR, "server_out.log"), 50)
+            parts.append("=== SERVER.LOG (ASR / ESP32 / TTS) ===\n" + (sl or so or "(sin registros aún)"))
+
+        return web.json_response(
+            {
+                "pid": os.getpid(),
+                "llm": llm_name,
+                "model": llm_cfg.get("model_name", ""),
+                "tts": tts_name,
+                "language": tts_cfg.get("language", "N/A"),
+                "asr": asr_name,
+                "logs": "\n\n".join(parts),
+            }
+        )
+
     async def handle_stt(self, request):
         try:
             wav_bytes = await request.read()
@@ -1887,6 +1994,7 @@ class DashboardHandler:
                 elif fn_used in ("add_task", "add_note", "set_timer", "start_pomodoro", "show_clock", "calculate", "list_tasks"):
                     emotion = "winking"
             reply = _clean_speech_text(reply) or "Listo."
+            _log_chat("DASHBOARD", text, model_name, reply)
             self.chat_history.append({"role": "user", "content": text})
             self.chat_history.append({"role": "assistant", "content": reply})
             if len(self.chat_history) > 12:
