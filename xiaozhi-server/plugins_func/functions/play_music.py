@@ -20,13 +20,13 @@ play_music_function_desc = {
     "type": "function",
     "function": {
         "name": "play_music",
-        "description": "当用户要求播放音乐、歌曲时调用。",
+        "description": "Llamar cuando el usuario pide reproducir música o una canción.",
         "parameters": {
             "type": "object",
             "properties": {
                 "song_name": {
                     "type": "string",
-                    "description": "歌曲名称，如果用户没有指定具体歌名则为'random', 明确指定的时返回音乐的名字 示例: ```用户:播放两只老虎\n参数：两只老虎``` ```用户:播放音乐 \n参数：random ```",
+                    "description": "Nombre de la canción; si no se especifica, usar 'random'.",
                 }
             },
             "required": ["song_name"],
@@ -39,16 +39,16 @@ play_music_function_desc = {
 async def play_music(conn: "ConnectionHandler", song_name: str):
     try:
         music_intent = (
-            f"播放音乐 {song_name}" if song_name != "random" else "随机播放音乐"
+            f"Reproducir {song_name}" if song_name != "random" else "Reproducir música aleatoria"
         )
         await handle_music_command(conn, music_intent)
         return ActionResponse(
-            action=Action.RECORD, result="指令已接收", response="正在为您播放音乐"
+            action=Action.RECORD, result="Comando recibido", response="Reproduciendo música ahora."
         )
     except Exception as e:
         conn.logger.bind(tag=TAG).error(f"处理音乐意图错误: {e}")
         return ActionResponse(
-            action=Action.RESPONSE, result=str(e), response="播放音乐时出错了"
+            action=Action.RESPONSE, result=str(e), response="Hubo un error al reproducir música."
         )
 
 

@@ -179,7 +179,7 @@ async def process_intent_result(
                 except Exception as e:
                     conn.logger.bind(tag=TAG).error(f"工具调用失败: {e}")
                     result = ActionResponse(
-                        action=Action.ERROR, result="工具调用超时，请一会再试下哈", response="工具调用超时，请一会再试下哈"
+                        action=Action.ERROR, result="La herramienta tardó demasiado, intenta de nuevo en un momento.", response="La herramienta tardó demasiado, intenta de nuevo en un momento."
                     )
 
                 # 上报工具调用结果

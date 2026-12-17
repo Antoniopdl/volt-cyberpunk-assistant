@@ -45,6 +45,7 @@ TTS:
   PiperTTS:
     type: piper_local
     model_path: models/piper/es_MX-claude-high.onnx
+    language: "Español"
     length_scale: 0.94
     robot_effect: true
     robot_freq: 180.0

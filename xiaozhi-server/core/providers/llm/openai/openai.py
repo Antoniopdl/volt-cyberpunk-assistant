@@ -1,3 +1,4 @@
+import re
 import httpx
 import openai
 from openai.types import CompletionUsage
@@ -154,6 +155,8 @@ class LLMProvider(LLMProviderBase):
         # 禁用思考模式
         self._apply_thinking_disabled(request_params)
         self._apply_chat_template_kwargs(request_params)
+        if "gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower():
+            request_params.setdefault("extra_body", {}).setdefault("reasoning_effort", "low")
 
         responses = self.client.chat.completions.create(**request_params)
 
@@ -173,7 +176,9 @@ class LLMProvider(LLMProviderBase):
                         is_active = True
                         content = content.split("</think>")[-1]
                     if is_active:
-                        yield content
+                        content = re.sub(r"[\u4e00-\u9fff]+", "", content)
+                        if content:
+                            yield content
         finally:
             responses.close()
 
@@ -201,6 +206,8 @@ class LLMProvider(LLMProviderBase):
         # 禁用思考模式
         self._apply_thinking_disabled(request_params)
         self._apply_chat_template_kwargs(request_params)
+        if "gpt-oss" in (self.model_name or "").lower() or "qwen" in (self.model_name or "").lower():
+            request_params.setdefault("extra_body", {}).setdefault("reasoning_effort", "low")
 
         stream = self.client.chat.completions.create(**request_params)
 
@@ -209,6 +216,8 @@ class LLMProvider(LLMProviderBase):
                 if getattr(chunk, "choices", None):
                     delta = chunk.choices[0].delta
                     content = getattr(delta, "content", "")
+                    if content:
+                        content = re.sub(r"[\u4e00-\u9fff]+", "", content)
                     tool_calls = getattr(delta, "tool_calls", None)
                     yield content, tool_calls
                 elif isinstance(getattr(chunk, "usage", None), CompletionUsage):

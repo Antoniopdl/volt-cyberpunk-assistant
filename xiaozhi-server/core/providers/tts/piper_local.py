@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import wave
 import uuid
 import asyncio
@@ -96,10 +97,22 @@ class TTSProvider(TTSProviderBase):
             w.writeframes(pcm_out.tobytes())
         return out_buf.getvalue()
 
+    @staticmethod
+    def _clean_text(text: str) -> str:
+        if not text:
+            return ""
+        s = re.sub(r"<think>[\s\S]*?</think>", " ", str(text))
+        s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+        s = s.replace("°C", " grados").replace("°", " grados ")
+        s = re.sub(r"[*_`#~>|\\/<>@^=+]+", " ", s)
+        s = re.sub(r"[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ.,;:!?¿¡()%\-\s]", " ", s)
+        return re.sub(r"\s+", " ", s).strip()
+
     def _synthesize_to_bytes(self, text: str) -> bytes:
+        clean = self._clean_text(text) or "Listo."
         buf = io.BytesIO()
         with wave.open(buf, "wb") as wav_file:
-            self.voice.synthesize_wav(text, wav_file, syn_config=self.syn_config)
+            self.voice.synthesize_wav(clean, wav_file, syn_config=self.syn_config)
         return self._apply_robot_dsp(buf.getvalue())
 
     def _synthesize_to_file(self, text: str, output_file: str):
