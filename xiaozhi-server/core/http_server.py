@@ -159,15 +159,16 @@ class SimpleHttpServer:
                 site = web.TCPSite(runner, host, port)
                 await site.start()
 
-                # Anunciar xiaozhi-server.local por mDNS
+                # Anunciar xiaozhi-server.local por mDNS (asíncrono para no bloquear el event loop)
                 try:
                     import socket
-                    from zeroconf import ServiceInfo, Zeroconf
+                    from zeroconf import ServiceInfo
+                    from zeroconf.asyncio import AsyncZeroconf
                     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                     s.connect(("8.8.8.8", 80))
                     local_ip = s.getsockname()[0]
                     s.close()
-                    zc = Zeroconf()
+                    azc = AsyncZeroconf()
                     info = ServiceInfo(
                         "_http._tcp.local.",
                         "xiaozhi-server._http._tcp.local.",
@@ -175,10 +176,10 @@ class SimpleHttpServer:
                         port=port,
                         server="xiaozhi-server.local.",
                     )
-                    zc.register_service(info)
-                    self.logger.bind(tag=TAG).info(f"mDNS activo: http://xiaozhi-server.local:{port}/dashboard")
+                    await azc.async_register_service(info)
+                    self.logger.bind(tag=TAG).info(f"mDNS activo: http://xiaozhi-server.local:{port}/dashboard ({local_ip})")
                 except Exception as mdns_err:
-                    self.logger.bind(tag=TAG).warning(f"mDNS no disponible: {mdns_err}")
+                    self.logger.bind(tag=TAG).warning(f"mDNS no disponible: {type(mdns_err).__name__}: {mdns_err}")
 
                 # 保持服务运行
                 while True:

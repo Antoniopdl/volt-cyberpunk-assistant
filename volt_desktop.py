@@ -210,6 +210,19 @@ def main():
                     window.load_url("http://127.0.0.1:8003/dashboard")
                     break
                 if server_proc and server_proc.poll() is not None:
+                    err_hint = "El servidor se cerró inesperadamente. Revisa xiaozhi-server/logs/server_err.log"
+                    try:
+                        with open(os.path.join(LOGS_DIR, "server_err.log"), "r", encoding="utf-8", errors="ignore") as ef:
+                            lines = [ln.strip() for ln in ef.readlines() if ln.strip()]
+                            if lines:
+                                err_hint = f"Error: {lines[-1][:95]}"
+                    except Exception:
+                        pass
+                    try:
+                        import json
+                        window.evaluate_js(f"window.setProgress(100, {json.dumps(err_hint)})")
+                    except Exception:
+                        pass
                     break
                 pct = min(92, pct + 6)
                 msg = "Cargando modelos de voz..." if pct < 60 else "Levantando interfaz Volt..."

@@ -1391,10 +1391,16 @@ class DashboardHandler:
         conns = assistant_runtime.get_active_connections()
         conn = next(iter(conns.values()), None)
         dev_id = (getattr(conn, "headers", None) or {}).get("device-id") if conn else None
+        now = time.time()
+        if conn is not None:
+            self._last_device_id = dev_id or getattr(self, "_last_device_id", None) or "esp32"
+            self._last_device_ts = now
+        recent = (now - getattr(self, "_last_device_ts", 0)) < 600
+        is_connected = (conn is not None) or recent
         return web.json_response(
             {
-                "connected": conn is not None,
-                "device_id": dev_id,
+                "connected": is_connected,
+                "device_id": dev_id or (getattr(self, "_last_device_id", None) if recent else None),
                 "virtual_screen": assistant_runtime.get_virtual_screen(),
                 "alarms": assistant_db.list_pending_alarms_timers(),
                 "tasks": assistant_db.list_tasks(include_completed=False),
