@@ -145,11 +145,26 @@ def _kill_port_8003():
         pass
 
 
+def _ensure_ollama():
+    if _port_open(11434):
+        return
+    ollama_exe = shutil.which("ollama") or os.path.join(
+        os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "ollama.exe"
+    )
+    if ollama_exe and os.path.exists(ollama_exe):
+        try:
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+            subprocess.Popen([ollama_exe, "serve"], creationflags=flags)
+        except Exception:
+            pass
+
+
 def main():
     server_proc = None
     out_f = None
     err_f = None
 
+    _ensure_ollama()
     _kill_port_8003()
     if not _port_open(8003):
         env = os.environ.copy()

@@ -537,13 +537,15 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <label>Modelo</label>
         <input id="cfgModel" type="text" list="modelSuggestions" value="openai/gpt-oss-20b">
         <datalist id="modelSuggestions">
+          <option value="qwen2.5:7b">
+          <option value="qwen2.5:3b">
+          <option value="llama3.1:8b">
+          <option value="llama3.2:3b">
           <option value="openai/gpt-oss-20b">
           <option value="openai/gpt-oss-120b">
           <option value="qwen/qwen3.8-27b">
           <option value="llama-3.3-70b-versatile">
-          <option value="llama-3.1-8b-instant">
           <option value="gemini-2.5-flash">
-          <option value="gemini-3.1-flash-lite">
           <option value="gpt-4o-mini">
         </datalist>
         <label>API Key (vacío = mantener actual)</label>
@@ -1314,7 +1316,7 @@ function onProviderChange() {
   if (p === 'gemini') cfgModel.value = 'gemini-3.1-flash-lite';
   if (p === 'openai') cfgModel.value = 'gpt-4o-mini';
   if (p === 'groq') cfgModel.value = 'openai/gpt-oss-20b';
-  if (p === 'ollama') cfgModel.value = 'qwen2.5';
+  if (p === 'ollama') cfgModel.value = 'qwen2.5:7b';
 }
 function onTtsModeChange() {
   robotVoiceBox.style.display = cfgTtsMode.value === 'piper_local' ? 'block' : 'none';
@@ -1849,7 +1851,8 @@ class DashboardHandler:
             {"type": "function", "function": {"name": "get_exchange_rates", "description": "Consulta dólar USD/MXN, euro y bitcoin", "parameters": {"type": "object", "properties": {}, "required": []}}},
             {"type": "function", "function": {"name": "get_daily_briefing", "description": "Da un briefing del día con clima, tareas y alarmas", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": []}}},
             {"type": "function", "function": {"name": "show_weather", "description": "Muestra tarjeta visual del clima en pantalla", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": []}}},
-            {"type": "function", "function": {"name": "show_image", "description": "Busca una imagen en internet y la muestra en pantalla", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+            {"type": "function", "function": {"name": "show_image", "description": "Busca una imagen en internet y la muestra en la pantalla del robot", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+            {"type": "function", "function": {"name": "open_image_search_browser", "description": "Abre el navegador de la PC buscando imágenes de un tema", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
             {"type": "function", "function": {"name": "show_clock", "description": "Muestra la hora y fecha actual estilo Apple Watch en pantalla", "parameters": {"type": "object", "properties": {}, "required": []}}},
             {"type": "function", "function": {"name": "get_pc_stats", "description": "Muestra uso de CPU, RAM y batería de la PC con anillos de actividad", "parameters": {"type": "object", "properties": {}, "required": []}}},
             {"type": "function", "function": {"name": "start_pomodoro", "description": "Inicia una sesión Pomodoro de enfoque o descanso", "parameters": {"type": "object", "properties": {"minutes": {"type": "integer"}, "label": {"type": "string"}}, "required": []}}},
@@ -1986,6 +1989,11 @@ class DashboardHandler:
                     fname = await fast_fetch_image(q)
                     preview_url = f"/xiaozhi/images/{fname}" if fname else None
                     reply = f"Mostrando imagen de {q} en pantalla." if preview_url else f"No encontré imagen rápida para {q}."
+                elif fn == "open_image_search_browser":
+                    q = args.get("query", text)
+                    import urllib.parse, webbrowser
+                    await asyncio.to_thread(webbrowser.open, "https://www.google.com/search?tbm=isch&q=" + urllib.parse.quote(q))
+                    reply = f"Abrí la búsqueda de imágenes de {q} en tu navegador."
                 elif fn == "show_clock":
                     now = datetime.now()
                     watch_card = {"kind": "clock"}

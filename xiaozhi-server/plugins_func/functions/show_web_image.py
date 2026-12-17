@@ -181,3 +181,28 @@ async def show_web_image(conn: "ConnectionHandler", query: str):
     except Exception as exc:
         logger.bind(tag=TAG).error(f"Error llamando self.screen.preview_image: {exc}")
         return ActionResponse(Action.REQLLM, f"No pude mostrar la imagen en la pantalla: {exc}", None)
+
+
+open_image_search_browser_desc = {
+    "type": "function",
+    "function": {
+        "name": "open_image_search_browser",
+        "description": "Abre el navegador de la PC buscando imágenes sobre un tema.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Término de búsqueda de imágenes"},
+            },
+            "required": ["query"],
+        },
+    },
+}
+
+
+@register_function("open_image_search_browser", open_image_search_browser_desc, ToolType.SYSTEM_CTL)
+async def open_image_search_browser(conn: "ConnectionHandler", query: str):
+    import urllib.parse
+    import webbrowser
+    url = "https://www.google.com/search?tbm=isch&q=" + urllib.parse.quote(query)
+    await asyncio.to_thread(webbrowser.open, url)
+    return ActionResponse(Action.REQLLM, f"Abrí la búsqueda de imágenes de '{query}' en tu navegador.", None)
